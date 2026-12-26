@@ -1,0 +1,19 @@
+{
+  "name": "mirro",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "npm run build -w @mirro/web",
+    "start": "node scripts/start-all.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "eval:smoke": "node scripts/eval-smoke.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

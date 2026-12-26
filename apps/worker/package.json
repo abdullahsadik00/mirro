@@ -1,0 +1,3 @@
+{ "name": "@mirro/worker", "version": "1.0.0", "type": "module", "main": "src/worker.js",
+  "scripts": { "start": "node src/main.js" },
+  "dependencies": { "@mirro/shared": "*", "@anthropic-ai/sdk": "*", "zod": "^4.0.0" } }

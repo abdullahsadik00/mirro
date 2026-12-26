@@ -1,0 +1,3 @@
+{ "name": "@mirro/sync", "version": "1.0.0", "type": "module", "main": "src/server.js",
+  "scripts": { "start": "node src/main.js" },
+  "dependencies": { "@mirro/shared": "*", "ws": "^8.18.0", "ioredis": "^5.4.0" } }

@@ -1,0 +1,22 @@
+# Render blueprint: one web service with a persistent disk for SQLite.
+# Set ANTHROPIC_API_KEY in the dashboard to use Claude (otherwise the built-in AI engine runs).
+# Add a Redis instance and set REDIS_URL to run two sync instances behind the gateway.
+services:
+  - type: web
+    name: mirro
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: EVAL_HOOKS
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_SECRET
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false

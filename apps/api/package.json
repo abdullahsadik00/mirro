@@ -1,0 +1,3 @@
+{ "name": "@mirro/api", "version": "1.0.0", "type": "module", "main": "src/server.js",
+  "scripts": { "start": "node src/main.js" },
+  "dependencies": { "@mirro/shared": "*", "express": "^5.1.0", "http-proxy": "^1.18.1" } }
