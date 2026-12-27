@@ -119,3 +119,24 @@ test('version history: save, change, restore', async () => {
   const versions = (await h.get(`${b}/versions`, s.viewer_token)).body.versions
   assert.ok(versions.some(x => x.label === 'Before restore'), 'restore snapshots the current state first')
 })
+
+test('README test logins work with their roles, and only when eval hooks are on', async () => {
+  const stack = await startStack({ worker: false })
+  try {
+    const h = http(stack.url)
+    for (const [role, status] of [['owner', 201], ['editor', 201], ['commenter', 403], ['viewer', 403]]) {
+      const { token } = (await h.post('/api/auth/login', null, { email: `${role}@demo.mirro.test`, password: 'mirro-demo' })).body
+      const { workspaces, shared } = (await h.get('/api/workspaces', token)).body
+      const boards = role === 'owner' ? (await h.get(`/api/workspaces/${workspaces[0].id}/boards`, token)).body.boards : shared
+      assert.equal(boards[0].name, 'Product feedback')
+      assert.equal((await h.get(`/api/boards/${boards[0].id}`, token)).body.role, role)
+      assert.equal((await h.post(`/api/boards/${boards[0].id}/objects`, token, { type: 'sticky', x: 0, y: 0 })).status, status)
+      if (role === 'viewer') assert.equal((await h.get(`/api/boards/${boards[0].id}/objects`, token)).body.objects.length, 8)
+    }
+  } finally { await stack.stop() }
+  const off = await startStack({ worker: false, overrides: { evalHooks: false } })
+  try {
+    assert.equal((await http(off.url).post('/api/auth/login', null, { email: 'owner@demo.mirro.test', password: 'mirro-demo' })).status, 401)
+    assert.equal((await http(off.url).post('/api/eval/session')).status, 404)
+  } finally { await off.stop() }
+})

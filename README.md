@@ -14,7 +14,18 @@ Mirro is an infinite canvas where many people edit at once without conflicts. Of
                                               AI worker  ── Claude (claude-opus-5-5) or the built-in engine
 ```
 
-Architecture details and answers to the walkthrough questions are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture details and answers to the walkthrough questions are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Test logins
+
+Four accounts share a demo board called "Product feedback". Sign in at https://mirro-murc.onrender.com/login. They are public, so anyone may have changed the board, and they exist only while `EVAL_HOOKS=1`.
+
+| Role | Email | Password |
+|---|---|---|
+| Owner | `owner@demo.mirro.test` | `mirro-demo` |
+| Editor | `editor@demo.mirro.test` | `mirro-demo` |
+| Commenter | `commenter@demo.mirro.test` | `mirro-demo` |
+| Viewer | `viewer@demo.mirro.test` | `mirro-demo` |
 
 ## Quick start
 
@@ -27,7 +38,7 @@ EVAL_HOOKS=1 npm start            # sync + API/gateway + AI worker on http://loc
 ```
 
 * For development, run `npm run dev`. It starts the backend services plus Vite with hot reload on http://localhost:5173, and the eval hooks are on.
-* For tests, run `npm test`. That runs 36 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
+* For tests, run `npm test`. That runs 37 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
 * For a harness-style load test against a running server, run `npm run eval:smoke -- http://localhost:4000`.
 
 On PowerShell, set environment variables like this: `$env:EVAL_HOOKS=1; npm start`.
@@ -67,6 +78,24 @@ To open a board in a browser as a specific test user, go to `/b/{board_id}?token
 | **G2** | Canvas renderer with viewport culling, cached text layout, level-of-detail drawing and batched fills when zoomed out. With 2,000 objects, a frame takes about 2 ms at 10% zoom (1,600 objects visible) and under 1.5 ms at 100%. |
 | **Bonus** | Voice to sticky notes (Web Speech API). AI "critique my system design" leaves comments. Realtime scales across two or more sync instances using Redis pub/sub (`REDIS_URL`), and a test covers the in-process equivalent. |
 
+### Feature status
+
+| Item | Status | Checked by |
+|---|---|---|
+| M1 Workspaces and permissions | Done | Automated tests, live load test with all four roles |
+| M2 Canvas | Done | Browser |
+| M3 Realtime | Done | Automated tests, live test with two clients including an offline merge |
+| M4 Persistence and history | Done | Automated tests, live redeploy. A 2,000-object board opened in 1.5 to 1.8 s in four of five live browser runs from India (3.4 s in the other); the server is in the US. |
+| M5 Comments | Done | Automated tests, browser |
+| M6 AI facilitator | Done with the built-in engine | Automated tests, live. The Claude engine has not been tested with a real key. |
+| G1 Export and templates | Done | Browser |
+| G2 Smooth at 2,000 objects | Done | Draw times measured in a browser |
+| Bonus: voice to sticky | Done | By hand, with a microphone |
+| Bonus: design critique | Done | Automated tests, live |
+| Bonus: two sync instances | Done, not enabled on the live app | Automated test using an in-process bus, not a real Redis server |
+
+Known limits: text typed into the same note by two people at once is last-writer-wins, and a role change reaches an open socket only when it reconnects.
+
 ## Deploy
 
 The `Dockerfile` builds one image that runs every service as its own process. Its entrypoint, `scripts/start-cloud.js`, works with or without a persistent disk.
@@ -96,3 +125,19 @@ apps/web          React UI + canvas engine (controller.js, render.js), offline s
 tests             node:test suites that boot the real services in-process
 scripts           start-all (process supervisor), dev, eval-smoke
 ```
+
+## AI usage log
+
+Mirro was built with **Claude Code** (Claude Opus models), and every commit it made is marked `Co-Authored-By: Claude`.
+
+| Step | What the AI did | What the author did |
+|---|---|---|
+| Design and build | Proposed the architecture and wrote the code, tests and docs from the problem statement | Supplied the brief and directed the work |
+| Repository | Committed and pushed | Created the repository |
+| Free hosting | Added Litestream backups, `render.yaml` and the CI container test | Required everything to be free; set up Backblaze, Render and uptime monitoring |
+| First live deploy | Diagnosed `database is locked` from the deploy log, reproduced it in a test and fixed it | Ran the deploy and supplied the logs |
+| Live checks | Load, sync, AI and restore tests; sped up opening large boards | Tested voice notes with a microphone |
+
+AI mistakes caught along the way: a startup race that crashed the first deploy, AI diagrams landing on top of existing notes, and an overlapping template title.
+
+**AI inside the product:** the live app uses the built-in rule-based engine and makes no model calls. See [AI configuration](#ai-configuration).

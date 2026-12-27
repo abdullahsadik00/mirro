@@ -78,6 +78,20 @@ export async function createApiServer (config) {
       .map(u => ({ id: u.id, name: u.name, email: u.email, role: boardRole(db, boardId, u.id) }))
   }
 
+  /** Public test logins listed in the README: one user per role on a shared demo board. */
+  function seedDemo () {
+    if (db.get('SELECT id FROM users WHERE email = ?', 'owner@demo.mirro.test')) return
+    const user = Object.fromEntries(['owner', 'editor', 'commenter', 'viewer'].map(role =>
+      [role, createUser({ email: `${role}@demo.mirro.test`, name: `Demo ${role}`, password: 'mirro-demo' })]))
+    const boardId = createBoard(createWorkspace(user.owner.id, 'Demo workspace'), 'Product feedback', user.owner.id)
+    for (const role of ['editor', 'commenter', 'viewer']) setBoardMember(boardId, user[role].id, role)
+    const notes = ['Login page is slow', 'Users love dark mode', 'Pricing is confusing', 'Slow checkout page load', 'Dark mode theme praised', 'Confusing pricing tiers']
+    const ops = notes.map((text, i) => ({ op: 'create', fields: { type: 'sticky', x: (i % 3) * 220, y: Math.floor(i / 3) * 220, w: 180, h: 180, text } }))
+    // The sync service may still be starting; the board is usable without the notes.
+    const fill = (left = 20) => sync.ops(boardId, ops, { by: user.owner.id }).catch(() => { if (left) setTimeout(fill, 1000, left - 1).unref() })
+    fill()
+  }
+
   // ------------------------------------------------------------------ auth middleware
   function auth (req, _res, next) {
     const h = req.headers.authorization || ''
@@ -404,6 +418,7 @@ export async function createApiServer (config) {
 
   // ------------------------------------------------------------------ eval test hooks (env-gated)
   if (config.evalHooks) {
+    seedDemo()
     app.post('/api/eval/session', (_req, res) => {
       const tag = crypto.randomBytes(4).toString('hex')
       const mk = role => createUser({ email: `eval-${role}-${tag}@mirro.test`, name: `${role[0].toUpperCase()}${role.slice(1)} ${tag.slice(0, 4)}`, password: crypto.randomBytes(12).toString('hex') })

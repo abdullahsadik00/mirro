@@ -1,5 +1,22 @@
 # Mirro architecture
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React UI + Canvas 2D] <--> Doc[Y.Doc + per-user undo]
+    Doc <--> IDB[(IndexedDB, offline)]
+  end
+  Doc <-->|"wss /sync"| API[API + gateway<br/>auth, roles, comments, versions, eval hooks]
+  UI -->|"REST /api"| API
+  API <-->|ws proxy + internal HTTP| Sync[Sync service x N<br/>rooms, role checks, compaction]
+  Sync <-.->|"pub/sub when N > 1"| Redis[(Redis)]
+  API -->|"ai_jobs row"| DB[(SQLite, WAL)]
+  Worker[AI worker<br/>built-in engine or Claude] -->|claims job, reports progress| DB
+  Worker -->|one tagged transaction| Sync
+  Sync -->|snapshots + updates| DB
+  DB -->|Litestream, about every second| B2[(Backblaze B2)]
+```
+
 ## Services
 
 | Service | Process | Responsibility |
@@ -19,6 +36,16 @@ Y.Doc
 ├─ objects : Y.Map<id, Y.Map<field, value>>   type,x,y,w,h,text,color,stroke,from,to,parent,z,aiRun,…
 └─ aiRuns  : Y.Map<jobId, {kind,label,created[],before{id:{field:old}},reverted}>
 ```
+
+Relational tables (SQLite, defined in `packages/shared/src/db.js`):
+
+| Tables | Holds |
+|---|---|
+| `users`, `workspaces`, `workspace_members` | Accounts and workspace roles |
+| `boards`, `board_members`, `share_links` | Boards, board-level roles, revocable links that carry a role |
+| `board_snapshots`, `board_updates`, `board_versions` | Board content as Yjs binary (see below) |
+| `comments`, `notifications` | Threads on a board or an object, mentions and replies |
+| `ai_jobs` | Queue, progress and result of each AI job |
 
 ## How the CRDT resolves a conflict
 
@@ -46,6 +73,18 @@ The browser saves its document to IndexedDB (`y-indexeddb`) and connects only af
 3. The sync service applies **all ops in one Yjs transaction** with origin `ORIGIN_AI`. In the same transaction it records `aiRuns[jobId] = {created:[…], before:{id:{x,y,parent,…}}}`.
 4. That update goes out on a dedicated message type, `MSG_AI_UPDATE` (20), instead of the normal sync message. Every client applies it with its local `AI_ORIGIN`, and every client's `Y.UndoManager` tracks that origin. So **whoever is online can press Ctrl+Z**, and the undo is itself an ordinary forward CRDT edit that syncs to everyone. Capture boundaries are cut before and after, so the AI result is exactly one undo step.
 5. People who were offline, or who reload later, no longer have the AI update on their undo stack. For them the AI panel has a **Revert** button (also `POST /ai/runs/:id/revert`). It uses `aiRuns` to delete what the run created and restore the field values it overwrote, again as one forward transaction. Because this reads data stored in the document rather than any user's local stack, it works for anyone, at any time, on any replica.
+
+## Trade-offs
+
+| Choice | Why | What it costs |
+|---|---|---|
+| One last-writer-wins value per field, including note text | Simple, predictable, and small to store | Two people typing in the **same** note at once: one version wins. `Y.Text` would merge by character. |
+| SQLite instead of Postgres | No database server to run, and very fast on one machine | All services must share one machine's disk. Sync instances on separate machines would need Postgres. |
+| Streaming the database to object storage | Makes free hosting without a disk safe across restarts | A crash can lose about the last second. During a deploy, REST-only edits sent to the old instance after the new one has restored are lost; open browsers resend theirs. |
+| All services in one container, as separate processes | Free to host, and each service can still be split out | They share one small CPU, and scale together. |
+| Rule-based AI on the live app | No API cost, always available, deterministic tests | Simpler output than a language model. The Claude engine is in the code but has not been tested with a real key. |
+| Role changes checked on every request, but only at connect time for sockets | No database read per keystroke | A demoted user's open socket keeps its old role until it reconnects. |
+| Board state fetched over HTTP before the websocket syncs | A 2,000-object board appears after fewer round trips | One extra request per board open. |
 
 ## Permissions
 
