@@ -1,5 +1,7 @@
 # Mirro: a realtime collaborative whiteboard with an AI facilitator
 
+**Live app: https://mirro-murc.onrender.com** (free hosting: if it has been idle, the first visit takes about a minute)
+
 Mirro is an infinite canvas where many people edit at once without conflicts. Offline edits merge cleanly when you reconnect. An AI facilitator clusters sticky notes into themes, turns text into diagrams, summarises the board and reviews system designs. Every AI result lands as a normal, undoable CRDT edit.
 
 ```
@@ -25,7 +27,7 @@ EVAL_HOOKS=1 npm start            # sync + API/gateway + AI worker on http://loc
 ```
 
 * For development, run `npm run dev`. It starts the backend services plus Vite with hot reload on http://localhost:5173, and the eval hooks are on.
-* For tests, run `npm test`. That runs 35 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
+* For tests, run `npm test`. That runs 36 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
 * For a harness-style load test against a running server, run `npm run eval:smoke -- http://localhost:4000`.
 
 On PowerShell, set environment variables like this: `$env:EVAL_HOOKS=1; npm start`.

@@ -107,7 +107,7 @@ export function templateOps (kind, origin) {
     })
     rows.forEach(([name], r) => label(x, y + 70 + r * 190, 180, name, 22))
   } else if (kind === 'brainstorm') {
-    label(x, y - 90, 900, 'Brainstorm: <topic>', 36)
+    label(x, y - 170, 900, 'Brainstorm: <topic>', 36)
     ops.push({ op: 'create', fields: { type: 'ellipse', x: x + 360, y: y + 200, w: 280, h: 160, text: 'Central question', color: '#ede9fe' } })
     const colors = ['#fff59d', '#ffcc80', '#a5d6a7', '#90caf9', '#f48fb1', '#80deea']
     for (let i = 0; i < 6; i++) {

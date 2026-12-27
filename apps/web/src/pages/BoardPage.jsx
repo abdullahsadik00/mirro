@@ -27,6 +27,10 @@ async function ensureAuthFromUrl () {
   return auth
 }
 
+/** The board as a Yjs update; null if it can't be fetched (the websocket sync covers that case). */
+const fetchState = (boardId, token) => fetch(`/api/boards/${boardId}/state`, { headers: { authorization: `Bearer ${token}` } })
+  .then(async r => r.ok ? new Uint8Array(await r.arrayBuffer()) : null).catch(() => null)
+
 export default function BoardPage ({ boardId }) {
   const [auth, setAuthState] = useState(null)
   const [board, setBoard] = useState(null)
@@ -37,9 +41,10 @@ export default function BoardPage ({ boardId }) {
     let s
     ensureAuthFromUrl().then(async a => {
       setAuthState(a)
+      const preload = fetchState(boardId, a?.token)
       const info = await api(`/boards/${boardId}`)
       setBoard(info)
-      s = new BoardSession({ boardId, token: a.token, user: a.user })
+      s = new BoardSession({ boardId, token: a.token, user: a.user, preload })
       window.__mirro = s // handy for debugging / e2e checks
       setSession(s)
     }).catch(e => setError(e.status === 403 ? 'You do not have access to this board.' : e.message))

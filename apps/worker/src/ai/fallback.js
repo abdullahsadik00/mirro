@@ -130,7 +130,7 @@ export function summaryFallback (objects) {
   texts.forEach(o => new Set(tokenize(o.text)).forEach(t => counts.set(t, (counts.get(t) || 0) + 1)))
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t)
   const byType = objects.reduce((m, o) => { m[o.type] = (m[o.type] || 0) + 1; return m }, {})
-  const typeStr = Object.entries(byType).map(([t, n]) => `${n} ${t}${n > 1 ? 's' : ''}`).join(', ')
+  const typeStr = Object.entries(byType).map(([t, n]) => `${n} ${n === 1 ? t : t === 'sticky' ? 'stickies' : t + 's'}`).join(', ')
   const summary = `The board has ${objects.length} objects (${typeStr || 'empty'}).` +
     (frames.length ? ` It is organised into ${frames.length} section${frames.length > 1 ? 's' : ''}: ${frames.slice(0, 6).join(', ')}.` : '') +
     (top.length ? ` Recurring topics: ${top.join(', ')}.` : '')

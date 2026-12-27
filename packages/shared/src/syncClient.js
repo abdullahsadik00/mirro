@@ -21,6 +21,11 @@ export function createSyncClient (config) {
     return json
   }
   return {
+    async state (boardId) {
+      const res = await fetch(`${pick(boardId)}/internal/boards/${encodeURIComponent(boardId)}/state`, { headers: { 'x-internal-secret': config.internalSecret } })
+      if (!res.ok) throw new SyncError(res.status, `sync ${res.status}`)
+      return Buffer.from(await res.arrayBuffer())
+    },
     objects: boardId => call(boardId, 'GET', 'objects'),
     presence: boardId => call(boardId, 'GET', 'presence'),
     aiRuns: boardId => call(boardId, 'GET', 'airuns'),

@@ -4,6 +4,7 @@
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { WebSocketServer } from 'ws'
+import * as Y from 'yjs'
 import { openDb, boardRole } from '@mirro/shared/db.js'
 import { verifyJwt } from '@mirro/shared/jwt.js'
 import { can } from '@mirro/shared/roles.js'
@@ -64,6 +65,10 @@ export async function createSyncServer (config) {
       const room = await getRoom(boardId)
 
       if (req.method === 'GET' && action === 'objects') return send(res, 200, { objects: readObjects(room.doc) })
+      if (req.method === 'GET' && action === 'state') {
+        res.writeHead(200, { 'content-type': 'application/octet-stream' })
+        return res.end(Buffer.from(Y.encodeStateAsUpdate(room.doc)))
+      }
       if (req.method === 'GET' && action === 'presence') return send(res, 200, { users: room.presence(), instance: instanceId })
       if (req.method === 'GET' && action === 'airuns') {
         const runs = []; room.doc.getMap('aiRuns').forEach(v => runs.push(v))
@@ -109,7 +114,12 @@ export async function createSyncServer (config) {
   })
 
   // ------------------------------------------------------------------ websockets
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 50 * 1024 * 1024 })
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 50 * 1024 * 1024,
+    // Compress only big messages (a board's first sync shrinks ~5x); keep no per-socket zlib state.
+    perMessageDeflate: { threshold: 8192, serverNoContextTakeover: true, clientNoContextTakeover: true, zlibDeflateOptions: { level: 3 } }
+  })
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x')
     const m = url.pathname.match(/^\/sync\/([^/]+)$/)

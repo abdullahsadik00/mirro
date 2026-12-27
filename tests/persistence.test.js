@@ -90,3 +90,25 @@ test('2,000-object board loads in under 2 seconds (cold server + client sync)', 
     assert.ok(clientMs < 2000, `client sync took ${clientMs}ms`)
   } finally { await cold.stop() }
 })
+
+test('board state over HTTP matches the live document, is compressed, and is access-checked', async () => {
+  const stack = await startStack({ worker: false })
+  try {
+    const h = http(stack.url)
+    const s = (await h.post('/api/eval/session')).body
+    const other = (await h.post('/api/eval/session')).body
+    await h.post(`/api/boards/${s.board_id}/objects/batch`, s.editor_token, { objects: Array.from({ length: 200 }, (_, i) => ({ type: 'sticky', x: i, y: 0, w: 100, h: 100, text: `note ${i}` })) })
+    const get = token => fetch(`${stack.url}/api/boards/${s.board_id}/state`, { headers: { authorization: `Bearer ${token}` } })
+    const r = await get(s.viewer_token)
+    assert.equal(r.headers.get('content-encoding'), 'gzip')
+    // Preloaded state followed by a websocket sync must not duplicate or lose anything.
+    const c = connectClient(wsBaseOf(stack.url), s.board_id, s.viewer_token, { connect: false })
+    Y.applyUpdate(c.doc, new Uint8Array(await r.arrayBuffer()), c.provider)
+    assert.equal(c.objects().length, 200)
+    await h.post(`/api/boards/${s.board_id}/objects`, s.editor_token, { type: 'sticky', x: 1, text: 'later' })
+    c.provider.connect()
+    await waitFor(() => c.objects().length === 201, 5000, 'later edit')
+    c.destroy()
+    assert.equal((await get(other.owner_token)).status, 403)
+  } finally { await stack.stop() }
+})

@@ -7,6 +7,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import express from 'express'
 import httpProxy from 'http-proxy'
+import zlib from 'node:zlib'
+import { promisify } from 'node:util'
 import { openDb, boardRole, uid } from '@mirro/shared/db.js'
 import { signJwt, verifyJwt } from '@mirro/shared/jwt.js'
 import { can, isRole } from '@mirro/shared/roles.js'
@@ -18,6 +20,7 @@ export const AI_BOT_ID = 'usr_mirro_ai'
 
 class HttpError extends Error { constructor (status, message) { super(message); this.status = status } }
 const bad = msg => new HttpError(400, msg)
+const gzipAsync = promisify(zlib.gzip)
 
 function hashPassword (pw) {
   const salt = crypto.randomBytes(16)
@@ -229,6 +232,14 @@ export async function createApiServer (config) {
   // ------------------------------------------------------------------ objects (go through the CRDT)
   app.get('/api/boards/:boardId/objects', auth, boardAccess('read'), wrap(async (req, res) => {
     res.json(await sync.objects(req.board.id))
+  }))
+  // The board as one Yjs update. Browsers fetch it while the websocket is still connecting, so a
+  // large board appears after one round trip; the socket then only syncs what changed since.
+  app.get('/api/boards/:boardId/state', auth, boardAccess('read'), wrap(async (req, res) => {
+    const state = await sync.state(req.board.id)
+    res.set({ 'content-type': 'application/octet-stream', 'cache-control': 'private, no-store', vary: 'Accept-Encoding' })
+    if (state.length < 2048 || !req.acceptsEncodings('gzip')) return res.send(state)
+    res.set('content-encoding', 'gzip').send(await gzipAsync(state, { level: 3 }))
   }))
   app.post('/api/boards/:boardId/objects', auth, boardAccess('edit'), wrap(async (req, res) => {
     const body = req.body || {}

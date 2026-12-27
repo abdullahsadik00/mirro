@@ -14,7 +14,7 @@ const COLORS = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2'
 export const colorFor = id => COLORS[[...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length]
 
 export class BoardSession {
-  constructor ({ boardId, token, user }) {
+  constructor ({ boardId, token, user, preload }) {
     this.boardId = boardId
     this.user = user
     this.doc = new Y.Doc()
@@ -57,6 +57,8 @@ export class BoardSession {
     this.awareness = this.provider.awareness
     this.awareness.setLocalStateField('user', { id: user.id, name: user.name, color: colorFor(user.id) })
     this.idb.whenSynced.then(() => { this.rebuild(); this.provider.connect() })
+    // Board state fetched over HTTP. The provider is the origin, so it is neither undoable nor sent back.
+    preload?.then(update => { if (update && !this.destroyed) Y.applyUpdate(this.doc, update, this.provider) }).catch(() => {})
     this.rebuild()
 
     this.onOnline = () => this.provider.connect()
@@ -113,6 +115,7 @@ export class BoardSession {
   maxZ () { return this.sorted.length ? (this.sorted[this.sorted.length - 1].z ?? 0) : 0 }
 
   destroy () {
+    this.destroyed = true
     window.removeEventListener('online', this.onOnline)
     this.provider.destroy()
     this.idb.destroy()
