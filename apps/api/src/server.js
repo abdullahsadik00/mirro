@@ -453,6 +453,10 @@ export async function createApiServer (config) {
     root.get(/^\/(?!api\/|sync\/|assets\/).*/, (_req, res) => res.sendFile(path.join(config.webDist, 'index.html')))
   }
   const server = http.createServer(root)
+  // Outlive the idle connections that proxies (Render, Cloudflare) keep open. With Node's 5s default
+  // the server can close one just as a request arrives on it, and that request fails.
+  server.keepAliveTimeout = 120_000
+  server.headersTimeout = 125_000
   const proxy = httpProxy.createProxyServer({ ws: true, xfwd: true })
   proxy.on('error', (e, _req, sock) => { console.error('[api] ws proxy error', e.message); try { sock.destroy?.() } catch {} })
   let rr = 0

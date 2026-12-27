@@ -1,7 +1,7 @@
 // Proves the free-hosting setup with the real image: no volume, S3-compatible storage, and
 // containers that get killed, stopped, overlapped and misconfigured. Used by CI.
 //   node scripts/docker-e2e.js [image]
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 
 const image = process.argv[2] || 'mirro'
 const net = 'mirro-e2e'
@@ -57,7 +57,8 @@ try {
   assert((await texts(crash)).includes('before-crash'), 'board survives a killed container')
   // Signed-out visitors must land on the sign-in form from any link (needs Chrome; CI has it).
   for (const p of ['/', '/login', `/b/${s.board_id}`]) {
-    const page = spawnSync('google-chrome', ['--headless', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=5000', '--dump-dom', crash.url + p], { encoding: 'utf8', timeout: 30_000 })
+    // Async, so this process keeps noticing connections the server closes meanwhile.
+    const page = await new Promise(resolve => execFile('google-chrome', ['--headless', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=5000', '--dump-dom', crash.url + p], { timeout: 30_000 }, (error, stdout) => resolve({ error, stdout })))
     if (page.error?.code === 'ENOENT' && !process.env.CI) { note('# Chrome not found, page check skipped'); break }
     assert(page.stdout?.includes('Sign in'), `signed-out visit to ${p.replace(s.board_id, ':id')} shows the sign-in form`)
   }
@@ -83,7 +84,7 @@ try {
 } catch (e) {
   failed = true
   console.error(e.message)
-  annotate('error', e.message)
+  annotate('error', `${e.message} ${e.cause?.code || e.cause?.message || ''}`)
   for (const n of names) { const r = spawnSync('docker', ['logs', '--tail', '40', n], { encoding: 'utf8' }); if (r.status === 0) { console.error(`--- ${n}\n${r.stdout}${r.stderr}`); annotate('warning', `${n}\n${(r.stdout + r.stderr).slice(-3000)}`) } }
 } finally { clean() }
 annotate('notice', report.join('\n'))
