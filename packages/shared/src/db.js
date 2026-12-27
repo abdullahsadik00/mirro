@@ -53,11 +53,27 @@ CREATE INDEX IF NOT EXISTS idx_jobs_status ON ai_jobs(status, created_at);
 
 export function uid (prefix) { return `${prefix}_${crypto.randomBytes(9).toString('base64url')}` }
 
+function retryBusy (fn, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    try { return fn() } catch (e) {
+      const busy = [5, 6].includes(e.errcode & 0xff) // SQLITE_BUSY, SQLITE_LOCKED
+      if (!busy || Date.now() > deadline) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20 + Math.random() * 80)
+    }
+  }
+}
+
 export function openDb (dbPath) {
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath)
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF;')
-  db.exec(SCHEMA)
+  db.exec('PRAGMA busy_timeout=10000')
+  // Services (and Litestream) open a new database at the same moment. SQLite can report "busy"
+  // for the switch to WAL without honouring busy_timeout, so retry that step ourselves.
+  retryBusy(() => {
+    db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF;')
+    db.exec(SCHEMA)
+  })
   const cache = new Map()
   const stmt = sql => { let s = cache.get(sql); if (!s) { s = db.prepare(sql); cache.set(sql, s) } return s }
   const api = {

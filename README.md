@@ -25,7 +25,7 @@ EVAL_HOOKS=1 npm start            # sync + API/gateway + AI worker on http://loc
 ```
 
 * For development, run `npm run dev`. It starts the backend services plus Vite with hot reload on http://localhost:5173, and the eval hooks are on.
-* For tests, run `npm test`. That runs 34 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
+* For tests, run `npm test`. That runs 35 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
 * For a harness-style load test against a running server, run `npm run eval:smoke -- http://localhost:4000`.
 
 On PowerShell, set environment variables like this: `$env:EVAL_HOOKS=1; npm start`.
