@@ -25,7 +25,7 @@ EVAL_HOOKS=1 npm start            # sync + API/gateway + AI worker on http://loc
 ```
 
 * For development, run `npm run dev`. It starts the backend services plus Vite with hot reload on http://localhost:5173, and the eval hooks are on.
-* For tests, run `npm test`. That runs 31 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, and the AI features.
+* For tests, run `npm test`. That runs 34 tests: the CRDT logic, the API and roles, realtime, offline merging, the multi-instance setup, persistence and performance, backups, and the AI features.
 * For a harness-style load test against a running server, run `npm run eval:smoke -- http://localhost:4000`.
 
 On PowerShell, set environment variables like this: `$env:EVAL_HOOKS=1; npm start`.
@@ -67,10 +67,19 @@ To open a board in a browser as a specific test user, go to `/b/{board_id}?token
 
 ## Deploy
 
-The `Dockerfile` builds one image that runs every service as its own process (`scripts/start-all.js`). It needs a persistent volume mounted at `/data` for the SQLite database.
+The `Dockerfile` builds one image that runs every service as its own process. Its entrypoint, `scripts/start-cloud.js`, works with or without a persistent disk.
 
-* **Render:** `render.yaml` is a blueprint with a disk, and generates the secrets. Set `ANTHROPIC_API_KEY` in the dashboard. Add a Redis instance and set `REDIS_URL` to get two sync instances.
-* **Fly.io or Railway:** use the same image and mount a volume at `/data`. Set `EVAL_HOOKS=1`, `JWT_SECRET` and `INTERNAL_SECRET`.
+**Free (Render + Backblaze B2).** `render.yaml` uses Render's free plan, which wipes local files on every restart. [Litestream](https://litestream.io) streams each database change to a B2 bucket about once a second, and the entrypoint restores it on start.
+
+1. In Backblaze B2, create a **private** bucket and an application key with read and write access to only that bucket.
+2. In Render, choose **New > Blueprint**, pick this repo, and fill in `BACKUP_BUCKET`, `BACKUP_ENDPOINT` (such as `s3.us-west-004.backblazeb2.com`), `BACKUP_KEY_ID` and `BACKUP_APP_KEY`.
+3. Point a free uptime monitor at `/api/health` every 5 minutes, because free services sleep after 15 idle minutes.
+
+Each start writes to its own backup folder, so the old and new instances can overlap during a deploy without corrupting each other. Edits made on the old instance after the new one has restored are not in the new database. Open browsers send theirs again when they reconnect; edits made only through the REST API in that window are lost.
+
+**With a disk (Fly.io, Railway, a VM).** Mount a volume at `/data`, leave `BACKUP_*` unset, and set `EVAL_HOOKS=1`, `JWT_SECRET` and `INTERNAL_SECRET`.
+
+CI builds the image and runs `scripts/docker-e2e.js`, which kills, stops and overlaps containers and checks that the boards survive.
 
 Environment variables are listed in `.env.example`.
 

@@ -1,5 +1,5 @@
 // Launches every service as its own process: N sync instances, the API/gateway, and the AI worker.
-// Production uses this as the container entrypoint; `npm run dev` adds the Vite dev server.
+// Production runs this inside scripts/start-cloud.js; `npm run dev` adds the Vite dev server.
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +36,14 @@ setTimeout(() => {
     children.push(vite)
   }
 }, 400)
-const stop = () => { shuttingDown = true; children.forEach(c => c.kill()); setTimeout(() => process.exit(0), 300) }
+// Exit only once every service has flushed and closed the database (8s at most).
+const stop = () => {
+  if (shuttingDown) return
+  shuttingDown = true
+  const running = children.filter(c => c.exitCode === null && c.signalCode === null)
+  Promise.all(running.map(c => new Promise(resolve => c.once('exit', resolve)))).then(() => process.exit(0))
+  running.forEach(c => c.kill())
+  setTimeout(() => process.exit(0), 8000)
+}
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)

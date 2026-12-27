@@ -1,22 +1,26 @@
-# Render blueprint: one web service with a persistent disk for SQLite.
-# Set ANTHROPIC_API_KEY in the dashboard to use Claude (otherwise the built-in AI engine runs).
-# Add a Redis instance and set REDIS_URL to run two sync instances behind the gateway.
+# Render blueprint: one FREE web service. Free services have no disk, so the database is streamed
+# to a free Backblaze B2 bucket and restored on every start (scripts/start-cloud.js).
 services:
   - type: web
     name: mirro
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: EVAL_HOOKS
         value: "1"
+      - key: MIRRO_AI # built-in engine, no API costs
+        value: fallback
       - key: JWT_SECRET
         generateValue: true
       - key: INTERNAL_SECRET
         generateValue: true
-      - key: ANTHROPIC_API_KEY
+      # Render asks for these four when you create the blueprint.
+      - key: BACKUP_BUCKET
+        sync: false
+      - key: BACKUP_ENDPOINT # e.g. s3.us-west-004.backblazeb2.com
+        sync: false
+      - key: BACKUP_KEY_ID
+        sync: false
+      - key: BACKUP_APP_KEY
         sync: false

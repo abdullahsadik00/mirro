@@ -1,0 +1,11 @@
+# Filled in by scripts/start-cloud.js. LS_PATH is a new folder on every boot.
+dbs:
+  - path: ${MIRRO_DB}
+    replica:
+      type: s3
+      bucket: ${LS_BUCKET}
+      path: ${LS_PATH}
+      endpoint: ${LS_ENDPOINT}
+      region: ${LS_REGION}
+      force-path-style: true
+      sync-interval: 1s
