@@ -55,6 +55,12 @@ try {
 
   const crash = await start('crash')
   assert((await texts(crash)).includes('before-crash'), 'board survives a killed container')
+  // Signed-out visitors must land on the sign-in form from any link (needs Chrome; CI has it).
+  for (const p of ['/', '/login', `/b/${s.board_id}`]) {
+    const page = spawnSync('google-chrome', ['--headless', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=5000', '--dump-dom', crash.url + p], { encoding: 'utf8', timeout: 30_000 })
+    if (page.error?.code === 'ENOENT' && !process.env.CI) { note('# Chrome not found, page check skipped'); break }
+    assert(page.stdout?.includes('Sign in'), `signed-out visit to ${p.replace(s.board_id, ':id')} shows the sign-in form`)
+  }
   await add(crash, 'just-before-stop')
   docker('stop', '-t', '30', crash.full)
   assert(docker('inspect', '-f', '{{.State.ExitCode}}', crash.full) === '0', 'clean exit on SIGTERM')

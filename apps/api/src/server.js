@@ -449,7 +449,8 @@ export async function createApiServer (config) {
   root.use(app)
   if (fs.existsSync(config.webDist)) {
     root.use(express.static(config.webDist, { maxAge: '1h', index: false }))
-    root.get(/^\/(?!api\/|sync\/).*/, (_req, res) => res.sendFile(path.join(config.webDist, 'index.html')))
+    // A missing build file must be a 404, not index.html (an old cached page would go blank).
+    root.get(/^\/(?!api\/|sync\/|assets\/).*/, (_req, res) => res.sendFile(path.join(config.webDist, 'index.html')))
   }
   const server = http.createServer(root)
   const proxy = httpProxy.createProxyServer({ ws: true, xfwd: true })

@@ -1,18 +1,18 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useSyncExternalStore } from 'react'
 import { getAuth, navigate } from './api.js'
 import AuthPage from './pages/AuthPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JoinPage from './pages/JoinPage.jsx'
 import BoardPage from './pages/BoardPage.jsx'
 
-function usePath () {
-  const [path, setPath] = useState(location.pathname)
-  useEffect(() => {
-    const on = () => setPath(location.pathname)
-    window.addEventListener('popstate', on)
-    return () => window.removeEventListener('popstate', on)
-  }, [])
-  return path
+// useSyncExternalStore re-reads the path after subscribing, so a redirect that happens during the
+// first render is not missed (that used to leave signed-out visitors on a blank page).
+const onNavigate = cb => { window.addEventListener('popstate', cb); return () => window.removeEventListener('popstate', cb) }
+const usePath = () => useSyncExternalStore(onNavigate, () => location.pathname)
+
+function Redirect ({ to }) {
+  useEffect(() => { navigate(to, { replace: true }) }, [to])
+  return null
 }
 
 export default function App () {
@@ -28,9 +28,9 @@ export default function App () {
   if (join) return <JoinPage token={join[1]} />
   const board = path.match(/^\/b\/([^/]+)$/)
   if (board) {
-    if (!auth && !params.get('token')) { navigate('/login?next=' + encodeURIComponent(path + location.search)); return null }
+    if (!auth && !params.get('token')) return <Redirect to={'/login?next=' + encodeURIComponent(path + location.search)} />
     return <BoardPage key={board[1]} boardId={board[1]} />
   }
-  if (!auth) { navigate('/login'); return null }
+  if (!auth) return <Redirect to='/login' />
   return <HomePage />
 }

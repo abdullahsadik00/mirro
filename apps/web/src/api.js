@@ -25,7 +25,7 @@ export async function api (path, { method = 'GET', body, token } = {}) {
   return json
 }
 
-export function navigate (to) {
-  history.pushState({}, '', to)
+export function navigate (to, { replace = false } = {}) {
+  history[replace ? 'replaceState' : 'pushState']({}, '', to)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
